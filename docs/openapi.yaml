@@ -1,0 +1,1135 @@
+openapi: 3.0.3
+info:
+  title: 1C Smart Warehouse API
+  version: 1.0.0
+  description: Общий REST API оператора и кладовщика. POST принимает application/json, лимит тела 1 МиБ. Списки
+    возвращают items, включая пустой массив.
+servers:
+- url: /
+  description: Текущий сервер
+tags:
+- name: Система
+- name: Товары
+- name: Ячейки
+- name: Задания
+- name: Журнал
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags:
+      - Система
+      summary: Проверить подключение к PostgreSQL
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /docs:
+    get:
+      operationId: getDocs
+      tags:
+      - Система
+      summary: Открыть Swagger UI
+      responses:
+        '200':
+          description: Успех
+          content:
+            text/html:
+              schema:
+                type: string
+  /openapi.yaml:
+    get:
+      operationId: getOpenAPI
+      tags:
+      - Система
+      summary: Получить эту спецификацию
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/yaml:
+              schema:
+                type: string
+  /api/v1/products:
+    get:
+      operationId: listProducts
+      tags:
+      - Товары
+      summary: Найти товары по названию
+      parameters:
+      - name: search
+        in: query
+        description: Подстрока названия без учёта регистра, включая русский язык.
+        schema:
+          type: string
+          example: подшипник
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Products'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/products/{id}:
+    get:
+      operationId: getProduct
+      tags:
+      - Товары
+      summary: Получить товар
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ID'
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '404':
+          $ref: '#/components/responses/ProductMissing'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/products/{id}/stocks:
+    get:
+      operationId: listProductStocks
+      tags:
+      - Товары
+      summary: Получить остатки товара по адресам
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ID'
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductStocks'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '404':
+          $ref: '#/components/responses/ProductMissing'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/products/code/{code}:
+    get:
+      operationId: getProductByCode
+      tags:
+      - Товары
+      summary: Найти товар по товарному коду
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ProductCode'
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '404':
+          $ref: '#/components/responses/UnknownCode'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/cells:
+    get:
+      operationId: listCells
+      tags:
+      - Ячейки
+      summary: Получить карту со всеми ячейками
+      description: Пустая ячейка содержит occupied=false и stocks=[]. capacity передаётся для справки.
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cells'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/cells/{id}:
+    get:
+      operationId: getCell
+      tags:
+      - Ячейки
+      summary: Получить ячейку с содержимым
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ID'
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cell'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '404':
+          $ref: '#/components/responses/CellMissing'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/cells/{id}/stocks:
+    get:
+      operationId: listCellStocks
+      tags:
+      - Ячейки
+      summary: Получить остатки в ячейке
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ID'
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CellStocks'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '404':
+          $ref: '#/components/responses/CellMissing'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/cells/by-address/{address}:
+    get:
+      operationId: getCellByAddress
+      tags:
+      - Ячейки
+      summary: Найти ячейку для голосового запроса
+      parameters:
+      - name: address
+        in: path
+        required: true
+        description: Регистр, пробелы, распространённые дефисы и кириллические омографы нормализуются.
+        schema:
+          type: string
+          minLength: 1
+          example: A-1-1
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cell'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '404':
+          $ref: '#/components/responses/CellMissing'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/tasks:
+    get:
+      operationId: listTasks
+      tags:
+      - Задания
+      summary: Получить задания от новых к старым
+      parameters:
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/TaskStatus'
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tasks'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      operationId: createTask
+      tags:
+      - Задания
+      summary: Создать задание
+      description: Доступный остаток проверяется при подтверждении. Для перемещения исходная и целевая ячейки различаются.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreateRequest'
+            examples:
+              placement:
+                value:
+                  type: placement
+                  product_id: 1
+                  target_cell_id: 1
+                  planned_quantity: 10
+              movement:
+                value:
+                  type: movement
+                  product_id: 1
+                  source_cell_id: 1
+                  target_cell_id: 2
+                  planned_quantity: 4
+              picking:
+                value:
+                  type: picking
+                  product_id: 1
+                  source_cell_id: 2
+                  planned_quantity: 3
+      responses:
+        '201':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          headers:
+            Location:
+              description: URL созданного задания.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Validation'
+        '404':
+          description: Товар не найден / Ячейка не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                ProductMissing:
+                  value:
+                    error:
+                      code: PRODUCT_NOT_FOUND
+                      message: Товар не найден
+                CellMissing:
+                  value:
+                    error:
+                      code: CELL_NOT_FOUND
+                      message: Ячейка не найдена
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/tasks/{id}:
+    get:
+      operationId: getTask
+      tags:
+      - Задания
+      summary: Получить задание
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ID'
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '404':
+          $ref: '#/components/responses/TaskMissing'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/tasks/{id}/validate-code:
+    post:
+      operationId: validateTaskCode
+      tags:
+      - Задания
+      summary: Проверить товарный код для задания
+      description: Возвращает найденный товар при совпадении. Подходит для любого типа задания и не записывает состояние.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidateCodeRequest'
+            examples:
+              scan:
+                value:
+                  code: '4600000000001'
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '404':
+          description: Задание не найдено / Неизвестный код товара
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                TaskMissing:
+                  value:
+                    error:
+                      code: TASK_NOT_FOUND
+                      message: Задание не найдено
+                UnknownCode:
+                  value:
+                    error:
+                      code: UNKNOWN_PRODUCT_CODE
+                      message: Неизвестный код товара
+        '422':
+          $ref: '#/components/responses/WrongCode'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/tasks/{id}/confirm:
+    post:
+      operationId: confirmTask
+      tags:
+      - Задания
+      summary: Подтвердить задание и изменить остатки
+      description: Тело запроса соответствует типу задания. Фактическое количество не превышает план. При отборе
+        scanned_code обязателен и проверяется повторно. Любая ошибка сохраняет состояние склада.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskConfirmRequest'
+            examples:
+              placement:
+                value:
+                  actual_quantity: 10
+                  target_cell_id: 1
+              movement:
+                value:
+                  actual_quantity: 4
+                  source_cell_id: 1
+                  target_cell_id: 2
+              picking:
+                value:
+                  actual_quantity: 3
+                  source_cell_id: 2
+                  scanned_code: '4600000000001'
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '404':
+          description: Задание не найдено / Неизвестный код товара
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                TaskMissing:
+                  value:
+                    error:
+                      code: TASK_NOT_FOUND
+                      message: Задание не найдено
+                UnknownCode:
+                  value:
+                    error:
+                      code: UNKNOWN_PRODUCT_CODE
+                      message: Неизвестный код товара
+        '409':
+          description: Повторное подтверждение / Недостаточный остаток
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                Completed:
+                  value:
+                    error:
+                      code: TASK_ALREADY_COMPLETED
+                      message: Задание уже выполнено
+                Insufficient:
+                  value:
+                    error:
+                      code: INSUFFICIENT_STOCK
+                      message: Недостаточно товара в ячейке
+        '422':
+          description: Ячейки не соответствуют заданию / Код принадлежит другому товару
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                WrongCell:
+                  value:
+                    error:
+                      code: CELL_MISMATCH
+                      message: Ячейки не соответствуют заданию
+                WrongCode:
+                  value:
+                    error:
+                      code: PRODUCT_CODE_MISMATCH
+                      message: Код не соответствует товару задания
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/operations:
+    get:
+      operationId: listOperations
+      tags:
+      - Журнал
+      summary: Получить журнал от новых операций к старым
+      description: Фильтры можно комбинировать. Для отсутствующего товара возвращается пустой список.
+      parameters:
+      - name: type
+        in: query
+        schema:
+          $ref: '#/components/schemas/TaskType'
+      - name: product_id
+        in: query
+        schema:
+          $ref: '#/components/schemas/ID'
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operations'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+components:
+  schemas:
+    ID:
+      type: integer
+      format: int64
+      minimum: 1
+    Quantity:
+      type: integer
+      format: int32
+      minimum: 1
+    ProductCode:
+      type: string
+      minLength: 1
+      example: '4600000000001'
+      description: Строка. Ведущие нули сохраняются. Регистр и символы должны совпадать.
+    TaskType:
+      type: string
+      enum:
+      - placement
+      - movement
+      - picking
+    TaskStatus:
+      type: string
+      enum:
+      - pending
+      - completed
+    Health:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+    Product:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - sku
+      - code
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/ID'
+        name:
+          type: string
+          minLength: 1
+        sku:
+          type: string
+          minLength: 1
+        code:
+          $ref: '#/components/schemas/ProductCode'
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-12-04T14:00:00Z'
+          description: RFC 3339, UTC.
+    ProductStock:
+      type: object
+      additionalProperties: false
+      required:
+      - cell_id
+      - address
+      - quantity
+      properties:
+        cell_id:
+          $ref: '#/components/schemas/ID'
+        address:
+          type: string
+          minLength: 1
+          example: A-1-1
+        quantity:
+          type: integer
+          format: int64
+          minimum: 1
+    CellStock:
+      type: object
+      additionalProperties: false
+      required:
+      - product_id
+      - product_name
+      - quantity
+      properties:
+        product_id:
+          $ref: '#/components/schemas/ID'
+        product_name:
+          type: string
+          minLength: 1
+        quantity:
+          type: integer
+          format: int64
+          minimum: 1
+    Cell:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - address
+      - zone
+      - row
+      - column
+      - capacity
+      - occupied
+      - stocks
+      properties:
+        id:
+          $ref: '#/components/schemas/ID'
+        address:
+          type: string
+          minLength: 1
+          example: A-1-1
+        zone:
+          type: string
+          minLength: 1
+        row:
+          type: integer
+          format: int32
+          minimum: 1
+        column:
+          type: integer
+          format: int32
+          minimum: 1
+        capacity:
+          type: integer
+          format: int32
+          minimum: 1
+          nullable: true
+        occupied:
+          type: boolean
+          description: Есть хотя бы один положительный остаток.
+        stocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/CellStock'
+    Task:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - product_id
+      - product_name
+      - source_cell_id
+      - target_cell_id
+      - source_address
+      - target_address
+      - status
+      - planned_quantity
+      - actual_quantity
+      - created_at
+      - completed_at
+      properties:
+        id:
+          $ref: '#/components/schemas/ID'
+        type:
+          $ref: '#/components/schemas/TaskType'
+        product_id:
+          $ref: '#/components/schemas/ID'
+        product_name:
+          type: string
+          minLength: 1
+        source_cell_id:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        target_cell_id:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        source_address:
+          type: string
+          minLength: 1
+          example: A-1-1
+          nullable: true
+        target_address:
+          type: string
+          minLength: 1
+          example: A-1-1
+          nullable: true
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        planned_quantity:
+          $ref: '#/components/schemas/Quantity'
+        actual_quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-12-04T14:00:00Z'
+          description: RFC 3339, UTC.
+        completed_at:
+          type: string
+          format: date-time
+          example: '2026-12-04T14:00:00Z'
+          description: RFC 3339, UTC.
+          nullable: true
+    Operation:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - task_id
+      - type
+      - product_id
+      - product_name
+      - source_cell_id
+      - target_cell_id
+      - source_address
+      - target_address
+      - quantity
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/ID'
+        task_id:
+          $ref: '#/components/schemas/ID'
+        type:
+          $ref: '#/components/schemas/TaskType'
+        product_id:
+          $ref: '#/components/schemas/ID'
+        product_name:
+          type: string
+          minLength: 1
+        source_cell_id:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        target_cell_id:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        source_address:
+          type: string
+          minLength: 1
+          example: A-1-1
+          nullable: true
+        target_address:
+          type: string
+          minLength: 1
+          example: A-1-1
+          nullable: true
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-12-04T14:00:00Z'
+          description: RFC 3339, UTC.
+    ValidateCodeRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      properties:
+        code:
+          $ref: '#/components/schemas/ProductCode'
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+              enum:
+              - VALIDATION_ERROR
+              - PRODUCT_NOT_FOUND
+              - CELL_NOT_FOUND
+              - TASK_NOT_FOUND
+              - UNKNOWN_PRODUCT_CODE
+              - PRODUCT_CODE_MISMATCH
+              - CELL_MISMATCH
+              - INSUFFICIENT_STOCK
+              - TASK_ALREADY_COMPLETED
+              - INTERNAL_ERROR
+            message:
+              type: string
+              minLength: 1
+    CreatePlacement:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - product_id
+      - target_cell_id
+      - planned_quantity
+      properties:
+        type:
+          type: string
+          enum:
+          - placement
+        product_id:
+          $ref: '#/components/schemas/ID'
+        target_cell_id:
+          $ref: '#/components/schemas/ID'
+        planned_quantity:
+          $ref: '#/components/schemas/Quantity'
+        source_cell_id:
+          type: integer
+          nullable: true
+          enum:
+          - null
+    ConfirmPlacement:
+      type: object
+      additionalProperties: false
+      required:
+      - actual_quantity
+      - target_cell_id
+      properties:
+        actual_quantity:
+          $ref: '#/components/schemas/Quantity'
+        target_cell_id:
+          $ref: '#/components/schemas/ID'
+        source_cell_id:
+          type: integer
+          nullable: true
+          enum:
+          - null
+        scanned_code:
+          type: string
+          nullable: true
+          enum:
+          - null
+    CreateMovement:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - product_id
+      - source_cell_id
+      - target_cell_id
+      - planned_quantity
+      properties:
+        type:
+          type: string
+          enum:
+          - movement
+        product_id:
+          $ref: '#/components/schemas/ID'
+        source_cell_id:
+          $ref: '#/components/schemas/ID'
+        target_cell_id:
+          $ref: '#/components/schemas/ID'
+        planned_quantity:
+          $ref: '#/components/schemas/Quantity'
+    ConfirmMovement:
+      type: object
+      additionalProperties: false
+      required:
+      - actual_quantity
+      - source_cell_id
+      - target_cell_id
+      properties:
+        actual_quantity:
+          $ref: '#/components/schemas/Quantity'
+        source_cell_id:
+          $ref: '#/components/schemas/ID'
+        target_cell_id:
+          $ref: '#/components/schemas/ID'
+        scanned_code:
+          type: string
+          nullable: true
+          enum:
+          - null
+    CreatePicking:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - product_id
+      - source_cell_id
+      - planned_quantity
+      properties:
+        type:
+          type: string
+          enum:
+          - picking
+        product_id:
+          $ref: '#/components/schemas/ID'
+        source_cell_id:
+          $ref: '#/components/schemas/ID'
+        planned_quantity:
+          $ref: '#/components/schemas/Quantity'
+        target_cell_id:
+          type: integer
+          nullable: true
+          enum:
+          - null
+    ConfirmPicking:
+      type: object
+      additionalProperties: false
+      required:
+      - actual_quantity
+      - source_cell_id
+      - scanned_code
+      properties:
+        actual_quantity:
+          $ref: '#/components/schemas/Quantity'
+        source_cell_id:
+          $ref: '#/components/schemas/ID'
+        scanned_code:
+          $ref: '#/components/schemas/ProductCode'
+        target_cell_id:
+          type: integer
+          nullable: true
+          enum:
+          - null
+    TaskCreateRequest:
+      oneOf:
+      - $ref: '#/components/schemas/CreatePlacement'
+      - $ref: '#/components/schemas/CreateMovement'
+      - $ref: '#/components/schemas/CreatePicking'
+    TaskConfirmRequest:
+      oneOf:
+      - $ref: '#/components/schemas/ConfirmPlacement'
+      - $ref: '#/components/schemas/ConfirmMovement'
+      - $ref: '#/components/schemas/ConfirmPicking'
+    Products:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+    ProductStocks:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductStock'
+    Cells:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cell'
+    CellStocks:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CellStock'
+    Tasks:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
+    Operations:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Operation'
+  responses:
+    Validation:
+      description: Некорректный запрос
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Некорректные параметры запроса
+    ProductMissing:
+      description: Товар не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: PRODUCT_NOT_FOUND
+              message: Товар не найден
+    CellMissing:
+      description: Ячейка не найдена
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: CELL_NOT_FOUND
+              message: Ячейка не найдена
+    TaskMissing:
+      description: Задание не найдено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: TASK_NOT_FOUND
+              message: Задание не найдено
+    UnknownCode:
+      description: Неизвестный код товара
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNKNOWN_PRODUCT_CODE
+              message: Неизвестный код товара
+    WrongCode:
+      description: Код принадлежит другому товару
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: PRODUCT_CODE_MISMATCH
+              message: Код не соответствует товару задания
+    WrongCell:
+      description: Ячейки не соответствуют заданию
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: CELL_MISMATCH
+              message: Ячейки не соответствуют заданию
+    Insufficient:
+      description: Недостаточный остаток
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: INSUFFICIENT_STOCK
+              message: Недостаточно товара в ячейке
+    Completed:
+      description: Повторное подтверждение
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: TASK_ALREADY_COMPLETED
+              message: Задание уже выполнено
+    Internal:
+      description: Внутренняя ошибка
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: Внутренняя ошибка сервера
